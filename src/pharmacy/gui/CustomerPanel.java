@@ -1,0 +1,167 @@
+package pharmacy.gui;
+
+import pharmacy.dao.CustomerDAO;
+import pharmacy.model.Customer;
+import pharmacy.service.BusinessException;
+import pharmacy.service.Validator;
+
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.List;
+
+public class CustomerPanel extends JPanel implements Refreshable, ActionListener {
+
+    private CustomerDAO customerDAO;
+
+    private DefaultTableModel tableModel;
+    private JTable table;
+    private JTextField txtName;
+    private JTextField txtPhone;
+    private JButton btnAdd;
+    private JButton btnUpdate;
+    private JButton btnDelete;
+    private JButton btnClear;
+
+    public CustomerPanel() {
+        customerDAO = new CustomerDAO();
+
+        setLayout(new BorderLayout(10, 10));
+        setBackground(GuiUtil.BACKGROUND);
+        setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+
+        add(GuiUtil.createTitle("Customer Management"), BorderLayout.NORTH);
+
+        tableModel = GuiUtil.createReadOnlyModel("ID", "Name", "Phone");
+        table = new JTable(tableModel);
+        GuiUtil.styleTable(table);
+        add(new JScrollPane(table), BorderLayout.CENTER);
+
+        JPanel form = GuiUtil.titledPanel("Customer details", new BorderLayout(0, 10));
+        form.setPreferredSize(new Dimension(340, 0));
+
+        txtName = new JTextField(20);
+        txtPhone = new JTextField(20);
+        JPanel fields = new JPanel(new GridBagLayout());
+        fields.setOpaque(false);
+        GuiUtil.addFormRow(fields, 0, "Name *", txtName);
+        GuiUtil.addFormRow(fields, 1, "Phone *", txtPhone);
+        form.add(fields, BorderLayout.NORTH);
+
+        btnAdd = GuiUtil.createButton("Add");
+        btnUpdate = GuiUtil.createButton("Update");
+        btnDelete = GuiUtil.createButton("Delete", GuiUtil.DANGER);
+        btnClear = GuiUtil.createButton("Clear", Color.GRAY);
+
+        JPanel buttons = new JPanel(new GridLayout(2, 2, 8, 8));
+        buttons.setOpaque(false);
+        buttons.add(btnAdd);
+        buttons.add(btnUpdate);
+        buttons.add(btnDelete);
+        buttons.add(btnClear);
+        form.add(buttons, BorderLayout.CENTER);
+        add(form, BorderLayout.EAST);
+
+        btnAdd.addActionListener(this);
+        btnUpdate.addActionListener(this);
+        btnDelete.addActionListener(this);
+        btnClear.addActionListener(this);
+
+        table.addMouseListener(new MouseAdapter() {
+            public void mouseClicked(MouseEvent e) {
+                int row = table.getSelectedRow();
+                if (row != -1) {
+                    txtName.setText(table.getValueAt(row, 1).toString());
+                    txtPhone.setText(table.getValueAt(row, 2).toString());
+                }
+            }
+        });
+    }
+
+    public void refresh() {
+        tableModel.setRowCount(0);
+        try {
+            List<Customer> customers = customerDAO.findAll();
+            for (Customer c : customers) {
+                Object[] row = {c.getId(), c.getName(), c.getPhone()};
+                tableModel.addRow(row);
+            }
+        } catch (Exception e) {
+            GuiUtil.showError(this, "Could not load customers: " + e.getMessage());
+        }
+    }
+
+    public void actionPerformed(ActionEvent e) {
+        try {
+            if (e.getSource() == btnAdd) {
+                addCustomer();
+            } else if (e.getSource() == btnUpdate) {
+                updateCustomer();
+            } else if (e.getSource() == btnDelete) {
+                deleteCustomer();
+            } else if (e.getSource() == btnClear) {
+                clearForm();
+            }
+        } catch (BusinessException ex) {
+            GuiUtil.showError(this, ex.getMessage());
+        } catch (Exception ex) {
+            GuiUtil.showError(this, "Database error: " + ex.getMessage());
+        }
+    }
+
+    private void addCustomer() throws Exception {
+        String name = txtName.getText().trim();
+        String phone = txtPhone.getText().trim();
+        Validator.checkNotEmpty(name, "Name");
+        Validator.checkPhone(phone);
+
+        Customer customer = new Customer(0, name, phone);   // id 0: the database creates the real id
+        customerDAO.insert(customer);
+
+        GuiUtil.showInfo(this, "Customer added.");
+        clearForm();
+        refresh();
+    }
+
+    private void updateCustomer() throws Exception {
+        int id = getSelectedId();
+        String name = txtName.getText().trim();
+        String phone = txtPhone.getText().trim();
+        Validator.checkNotEmpty(name, "Name");
+        Validator.checkPhone(phone);
+
+        Customer customer = new Customer(id, name, phone);
+        customerDAO.update(customer);
+
+        GuiUtil.showInfo(this, "Customer updated.");
+        clearForm();
+        refresh();
+    }
+
+    private void deleteCustomer() throws Exception {
+        int id = getSelectedId();
+        if (GuiUtil.confirm(this, "Delete this customer?")) {
+            customerDAO.delete(id);
+            clearForm();
+            refresh();
+        }
+    }
+
+    private int getSelectedId() throws BusinessException {
+        int row = table.getSelectedRow();
+        if (row == -1) {
+            throw new BusinessException("Please click a customer in the table first.");
+        }
+        return Integer.parseInt(table.getValueAt(row, 0).toString());
+    }
+
+    private void clearForm() {
+        txtName.setText("");
+        txtPhone.setText("");
+        table.clearSelection();
+    }
+}
