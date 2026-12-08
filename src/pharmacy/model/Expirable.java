@@ -1,0 +1,14 @@
+package pharmacy.model;
+
+import java.time.LocalDate;
+
+/**
+ * Interface for anything that has an expiry date.
+ * Medicine implements it, so the system can ask any item "are you expired?".
+ */
+public interface Expirable {
+
+    LocalDate getExpiryDate();
+
+    boolean isExpired();
+}
