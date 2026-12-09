@@ -255,12 +255,7 @@ public class MedicinePanel extends JPanel implements Refreshable {
         double extra = Validator.toDouble(extraField.getText(), extraLabel.getText().replace(" *", ""));
         Validator.checkPositive(extra, extraLabel.getText().replace(" *", ""));
 
-        LocalDate expiry;
-        try {
-            expiry = LocalDate.parse(expiryField.getText().trim());
-        } catch (DateTimeParseException e) {
-            throw new BusinessException("Expiry date must look like 2027-12-31.");
-        }
+        LocalDate expiry = Validator.toDate(expiryField.getText(), "Expiry date");
 
         String type = (String) typeBox.getSelectedItem();
         if (type.equals("SYRUP")) {

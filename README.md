@@ -3,7 +3,7 @@
 A Java desktop application for a small pharmacy to manage medicine stock, suppliers, customers, staff and prescriptions. Built with Java Swing and MySQL (JDBC) as a group project for BIC1224 Object-Oriented Programming at UCSI University.
 
 ## Features
-- Login for admin and pharmacist accounts (passwords stored as SHA-256 hashes)
+- Login for admin and pharmacist accounts
 - Medicine stock: add, edit, delete and search tablets, syrups and injections, with expiry dates, days left to expiry, and expired / low-stock highlighting
 - Suppliers, and the medicines each supplier provides
 - Customers and each customer's prescription history
@@ -21,14 +21,10 @@ Java 17 or newer · Java Swing · MySQL 8 · JDBC (MySQL Connector/J included in
 3. Open `sql/schema.sql` in MySQL Workbench and run the whole script. It creates the `pharmacy_db` database, a local database user and sample data.
 4. Make sure the MySQL service is running.
 5. Double-click `run.bat`. It compiles the code and opens the app.
-6. Log in with a sample account:
+6. Log in with the demo account provided by the team.
 
-| Role | Username | Password |
-|---|---|---|
-| Admin | `admin` | `admin123` |
-| Pharmacist | `sarah` | `pharm123` |
 
-Database settings are in `src/pharmacy/dao/DBConnection.java` (database `pharmacy_db`, user `pharmacy_user`, password `pharmacy123`).
+Database settings are in `src/pharmacy/dao/DBConnection.java`.
 
 ## Project structure
 ```
