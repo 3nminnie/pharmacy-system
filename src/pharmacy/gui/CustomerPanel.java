@@ -1,7 +1,10 @@
 package pharmacy.gui;
 
 import pharmacy.dao.CustomerDAO;
+import pharmacy.dao.PrescriptionDAO;
 import pharmacy.model.Customer;
+import pharmacy.model.Prescription;
+import pharmacy.model.PrescriptionItem;
 import pharmacy.service.BusinessException;
 import pharmacy.service.Validator;
 
@@ -12,11 +15,17 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 public class CustomerPanel extends JPanel implements Refreshable, ActionListener {
 
     private CustomerDAO customerDAO;
+    private PrescriptionDAO prescriptionDAO;
+
+    // prescription history of the selected customer
+    private DefaultTableModel historyModel;
+    private JTable historyTable;
 
     private DefaultTableModel tableModel;
     private JTable table;
@@ -29,6 +38,7 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
 
     public CustomerPanel() {
         customerDAO = new CustomerDAO();
+        prescriptionDAO = new PrescriptionDAO();
 
         setLayout(new BorderLayout(10, 10));
         setBackground(GuiUtil.BACKGROUND);
@@ -39,10 +49,26 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
         tableModel = GuiUtil.createReadOnlyModel("ID", "Name", "Phone");
         table = new JTable(tableModel);
         GuiUtil.styleTable(table);
-        add(new JScrollPane(table), BorderLayout.CENTER);
+
+        historyModel = GuiUtil.createReadOnlyModel("No", "Date", "Medicines", "Total (RM)", "Pharmacist");
+        historyTable = new JTable(historyModel);
+        GuiUtil.styleTable(historyTable);
+        int[] widths = {60, 160, 340, 110, 130};
+        for (int i = 0; i < widths.length; i++) {
+            historyTable.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+        }
+        JPanel history = GuiUtil.titledPanel("Prescription history of the selected customer", new BorderLayout());
+        history.add(new JScrollPane(historyTable), BorderLayout.CENTER);
+
+        // top half = customers, bottom half = history of the selected customer
+        JPanel centre = new JPanel(new GridLayout(2, 1, 0, 10));
+        centre.setOpaque(false);
+        centre.add(new JScrollPane(table));
+        centre.add(history);
+        add(centre, BorderLayout.CENTER);
 
         JPanel form = GuiUtil.titledPanel("Customer details", new BorderLayout(0, 10));
-        form.setPreferredSize(new Dimension(340, 0));
+        form.setPreferredSize(new Dimension(430, 0));
 
         txtName = new JTextField(20);
         txtPhone = new JTextField(20);
@@ -77,6 +103,7 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
                 if (row != -1) {
                     txtName.setText(table.getValueAt(row, 1).toString());
                     txtPhone.setText(table.getValueAt(row, 2).toString());
+                    loadHistory(Integer.parseInt(table.getValueAt(row, 0).toString()));
                 }
             }
         });
@@ -84,6 +111,7 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
 
     public void refresh() {
         tableModel.setRowCount(0);
+        historyModel.setRowCount(0);
         try {
             List<Customer> customers = customerDAO.findAll();
             for (Customer c : customers) {
@@ -159,9 +187,32 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
         return Integer.parseInt(table.getValueAt(row, 0).toString());
     }
 
+    private void loadHistory(int customerId) {
+        historyModel.setRowCount(0);
+        DateTimeFormatter format = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+        try {
+            List<Prescription> list = prescriptionDAO.findByCustomerId(customerId);
+            for (Prescription p : list) {
+                StringBuilder items = new StringBuilder();
+                for (PrescriptionItem item : p.getItems()) {
+                    if (items.length() > 0) {
+                        items.append(", ");
+                    }
+                    items.append(item.getMedicine().getName()).append(" x").append(item.getQuantity());
+                }
+                Object[] row = {p.getId(), p.getDateIssued().format(format), items.toString(),
+                        String.format("%.2f", p.getTotal()), p.getPharmacist().getName()};
+                historyModel.addRow(row);
+            }
+        } catch (Exception e) {
+            GuiUtil.showError(this, "Could not load prescription history: " + e.getMessage());
+        }
+    }
+
     private void clearForm() {
         txtName.setText("");
         txtPhone.setText("");
         table.clearSelection();
+        historyModel.setRowCount(0);
     }
 }

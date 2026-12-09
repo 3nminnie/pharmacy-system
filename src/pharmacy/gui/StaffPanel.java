@@ -71,7 +71,7 @@ public class StaffPanel extends JPanel implements Refreshable {
 
     private JPanel buildForm() {
         JPanel form = GuiUtil.titledPanel("Staff details", new BorderLayout(0, 10));
-        form.setPreferredSize(new Dimension(340, 0));
+        form.setPreferredSize(new Dimension(430, 0));
 
         JPanel fields = new JPanel(new GridBagLayout());
         fields.setOpaque(false);

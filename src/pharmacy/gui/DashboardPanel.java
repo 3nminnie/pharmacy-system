@@ -64,7 +64,7 @@ public class DashboardPanel extends JPanel implements Refreshable {
         captionLabel.setFont(GuiUtil.BOLD_FONT);
         captionLabel.setForeground(Color.GRAY);
 
-        valueLabel.setFont(new Font("SansSerif", Font.BOLD, 40));
+        valueLabel.setFont(new Font(GuiUtil.FONT_NAME, Font.BOLD, 44));
         valueLabel.setForeground(accent);
 
         card.add(captionLabel, BorderLayout.NORTH);

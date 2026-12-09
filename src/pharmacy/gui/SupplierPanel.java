@@ -1,6 +1,8 @@
 package pharmacy.gui;
 
+import pharmacy.dao.MedicineDAO;
 import pharmacy.dao.SupplierDAO;
+import pharmacy.model.Medicine;
 import pharmacy.model.Supplier;
 
 import javax.swing.*;
@@ -17,6 +19,12 @@ public class SupplierPanel extends JPanel implements Refreshable {
     private final DefaultTableModel tableModel = GuiUtil.createReadOnlyModel("ID", "Name", "Phone", "Email", "Address");
     private final JTable table = new JTable(tableModel);
 
+    // medicines supplied by the selected supplier
+    private final MedicineDAO medicineDAO = new MedicineDAO();
+    private final DefaultTableModel suppliedModel = GuiUtil.createReadOnlyModel("ID", "Medicine", "Type", "Qty in stock");
+    private final JTable suppliedTable = new JTable(suppliedModel);
+    private final JComboBox<Medicine> medicineBox = new JComboBox<Medicine>();
+
     private final JTextField searchField = new JTextField(20);
     private final JTextField nameField = new JTextField(20);
     private final JTextField phoneField = new JTextField(20);
@@ -32,7 +40,13 @@ public class SupplierPanel extends JPanel implements Refreshable {
         setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
 
         add(buildTop(), BorderLayout.NORTH);
-        add(buildTable(), BorderLayout.CENTER);
+
+        // top half = suppliers, bottom half = medicines of the selected supplier
+        JPanel centre = new JPanel(new GridLayout(2, 1, 0, 10));
+        centre.setOpaque(false);
+        centre.add(buildTable());
+        centre.add(buildSuppliedPanel());
+        add(centre, BorderLayout.CENTER);
         add(buildForm(), BorderLayout.EAST);
     }
 
@@ -64,9 +78,29 @@ public class SupplierPanel extends JPanel implements Refreshable {
         return new JScrollPane(table);
     }
 
+    private JPanel buildSuppliedPanel() {
+        JPanel panel = GuiUtil.titledPanel("Medicines supplied by the selected supplier", new BorderLayout(0, 8));
+        GuiUtil.styleTable(suppliedTable);
+        panel.add(new JScrollPane(suppliedTable), BorderLayout.CENTER);
+
+        JButton linkBtn = GuiUtil.createButton("Add to supplier");
+        JButton unlinkBtn = GuiUtil.createButton("Remove", GuiUtil.DANGER);
+        linkBtn.addActionListener(e -> linkMedicine());
+        unlinkBtn.addActionListener(e -> unlinkMedicine());
+
+        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        bar.setOpaque(false);
+        bar.add(GuiUtil.createLabel("Medicine:"));
+        bar.add(medicineBox);
+        bar.add(linkBtn);
+        bar.add(unlinkBtn);
+        panel.add(bar, BorderLayout.SOUTH);
+        return panel;
+    }
+
     private JPanel buildForm() {
         JPanel form = GuiUtil.titledPanel("Supplier details", new BorderLayout(0, 10));
-        form.setPreferredSize(new Dimension(340, 0));
+        form.setPreferredSize(new Dimension(430, 0));
 
         JPanel fields = new JPanel(new GridBagLayout());
         fields.setOpaque(false);
@@ -106,6 +140,12 @@ public class SupplierPanel extends JPanel implements Refreshable {
             for (Supplier s : suppliers) {
                 tableModel.addRow(new Object[]{
                         s.getId(), s.getName(), s.getPhone(), s.getEmail(), s.getAddress()});
+            }
+
+            // fill the drop-down with every medicine
+            medicineBox.removeAllItems();
+            for (Medicine m : medicineDAO.findAll()) {
+                medicineBox.addItem(m);
             }
             clearForm();
         } catch (Exception ex) {
@@ -162,6 +202,57 @@ public class SupplierPanel extends JPanel implements Refreshable {
         }
     }
 
+    // Say that the selected supplier provides the chosen medicine
+    private void linkMedicine() {
+        if (selectedId == 0) {
+            GuiUtil.showError(this, "Please select a supplier in the table first.");
+            return;
+        }
+        Medicine medicine = (Medicine) medicineBox.getSelectedItem();
+        if (medicine == null) {
+            GuiUtil.showError(this, "Please choose a medicine.");
+            return;
+        }
+        try {
+            supplierDAO.addMedicine(selectedId, medicine.getId());
+            loadSupplied();
+        } catch (Exception ex) {
+            GuiUtil.showError(this, "Could not add the medicine: " + ex.getMessage());
+        }
+    }
+
+    private void unlinkMedicine() {
+        int row = suppliedTable.getSelectedRow();
+        if (selectedId == 0 || row < 0) {
+            GuiUtil.showError(this, "Please select a medicine in the lower table first.");
+            return;
+        }
+        int medicineId = (Integer) suppliedTable.getValueAt(row, 0);
+        if (!GuiUtil.confirm(this, "This supplier will no longer supply the selected medicine. Continue?")) {
+            return;
+        }
+        try {
+            supplierDAO.removeMedicine(selectedId, medicineId);
+            loadSupplied();
+        } catch (Exception ex) {
+            GuiUtil.showError(this, "Could not remove the medicine: " + ex.getMessage());
+        }
+    }
+
+    private void loadSupplied() {
+        suppliedModel.setRowCount(0);
+        if (selectedId == 0) {
+            return;
+        }
+        try {
+            for (Medicine m : supplierDAO.findMedicines(selectedId)) {
+                suppliedModel.addRow(new Object[]{m.getId(), m.getName(), m.getType(), m.getQuantity()});
+            }
+        } catch (Exception ex) {
+            GuiUtil.showError(this, "Could not load the supplier's medicines: " + ex.getMessage());
+        }
+    }
+
     // ---------- Helpers ----------
 
     private Supplier readForm(int id) {
@@ -201,6 +292,7 @@ public class SupplierPanel extends JPanel implements Refreshable {
         phoneField.setText(valueAt(row, 2));
         emailField.setText(valueAt(row, 3));
         addressField.setText(valueAt(row, 4));
+        loadSupplied();
     }
 
     private String valueAt(int row, int col) {
@@ -215,6 +307,7 @@ public class SupplierPanel extends JPanel implements Refreshable {
         emailField.setText("");
         addressField.setText("");
         table.clearSelection();
+        suppliedModel.setRowCount(0);
     }
 
     private void applyFilter() {

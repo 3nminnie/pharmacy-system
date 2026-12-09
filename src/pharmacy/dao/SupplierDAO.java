@@ -6,6 +6,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import pharmacy.model.Medicine;
 import pharmacy.model.Supplier;
 
 public class SupplierDAO {
@@ -62,6 +63,54 @@ public class SupplierDAO {
             ps.setString(3, s.getEmail());
             ps.setString(4, s.getAddress());
             ps.setInt(5, s.getId());
+            ps.executeUpdate();
+        }
+    }
+
+    // READ: the medicines that one supplier provides (supplier_medicine table)
+    public List<Medicine> findMedicines(int supplierId) throws SQLException {
+        List<Medicine> list = new ArrayList<Medicine>();
+        String sql = "SELECT m.id, m.name, m.price, m.quantity, m.expiry_date, m.type, m.extra_value "
+                + "FROM supplier_medicine sm "
+                + "JOIN medicine m ON sm.medicine_id = m.id "
+                + "WHERE sm.supplier_id = ? ORDER BY m.name";
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setInt(1, supplierId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(MedicineDAO.readRow(rs));
+                }
+            }
+        }
+        return list;
+    }
+
+    // CREATE: say that this supplier provides this medicine.
+    // INSERT IGNORE means adding the same pair twice does nothing.
+    public void addMedicine(int supplierId, int medicineId) throws SQLException {
+        String sql = "INSERT IGNORE INTO supplier_medicine (supplier_id, medicine_id) VALUES (?, ?)";
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setInt(1, supplierId);
+            ps.setInt(2, medicineId);
+            ps.executeUpdate();
+        }
+    }
+
+    // DELETE: this supplier no longer provides this medicine
+    public void removeMedicine(int supplierId, int medicineId) throws SQLException {
+        String sql = "DELETE FROM supplier_medicine WHERE supplier_id = ? AND medicine_id = ?";
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setInt(1, supplierId);
+            ps.setInt(2, medicineId);
             ps.executeUpdate();
         }
     }

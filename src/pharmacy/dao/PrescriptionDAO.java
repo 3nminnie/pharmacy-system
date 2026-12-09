@@ -65,6 +65,17 @@ public class PrescriptionDAO {
         return list;
     }
 
+    // READ: the prescription history of one customer
+    public List<Prescription> findByCustomerId(int customerId) throws SQLException {
+        List<Prescription> result = new ArrayList<Prescription>();
+        for (Prescription p : findAll()) {
+            if (p.getCustomer().getId() == customerId) {
+                result.add(p);
+            }
+        }
+        return result;
+    }
+
     private void loadItems(Connection conn, Prescription p) throws SQLException {
         String sql = "SELECT pi.quantity AS item_qty, "
                 + "m.id, m.name, m.price, m.quantity, m.expiry_date, m.type, m.extra_value "

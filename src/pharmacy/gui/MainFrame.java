@@ -16,8 +16,9 @@ public class MainFrame extends JFrame {
         this.currentUser = currentUser;
         buildUi();
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(1100, 650);
-        setMinimumSize(new Dimension(900, 550));
+        setSize(1280, 760);
+        setMinimumSize(new Dimension(1100, 650));
+        setExtendedState(JFrame.MAXIMIZED_BOTH);
         setLocationRelativeTo(null);
     }
 
@@ -52,7 +53,7 @@ public class MainFrame extends JFrame {
         bar.setBorder(BorderFactory.createEmptyBorder(10, 16, 10, 16));
 
         JLabel title = new JLabel("Pharmacy System");
-        title.setFont(new Font("SansSerif", Font.BOLD, 18));
+        title.setFont(new Font(GuiUtil.FONT_NAME, Font.BOLD, 26));
         title.setForeground(Color.WHITE);
         bar.add(title, BorderLayout.WEST);
 

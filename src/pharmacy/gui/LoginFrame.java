@@ -21,7 +21,7 @@ public class LoginFrame extends JFrame {
         super("Pharmacy System - Login");
         buildUi();
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(420, 330);
+        setSize(540, 440);
         setResizable(false);
         setLocationRelativeTo(null);
     }
@@ -35,7 +35,7 @@ public class LoginFrame extends JFrame {
         header.setBackground(GuiUtil.PRIMARY);
         header.setBorder(BorderFactory.createEmptyBorder(18, 10, 18, 10));
         JLabel title = new JLabel("Pharmacy Stock & Prescription System", SwingConstants.CENTER);
-        title.setFont(new Font("SansSerif", Font.BOLD, 17));
+        title.setFont(new Font(GuiUtil.FONT_NAME, Font.BOLD, 24));
         title.setForeground(Color.WHITE);
         JLabel subtitle = new JLabel("Please log in to continue", SwingConstants.CENTER);
         subtitle.setFont(GuiUtil.LABEL_FONT);

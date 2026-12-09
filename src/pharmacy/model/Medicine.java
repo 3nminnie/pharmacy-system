@@ -85,6 +85,14 @@ public abstract class Medicine implements Expirable {
         return expiryDate != null && expiryDate.isBefore(LocalDate.now());
     }
 
+    @Override
+    public long daysToExpiry() {
+        if (expiryDate == null) {
+            return Long.MAX_VALUE;
+        }
+        return java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), expiryDate);
+    }
+
     /** The price the customer pays for ONE unit sold. Each type works it out differently. */
     public abstract double calculatePrice();
 

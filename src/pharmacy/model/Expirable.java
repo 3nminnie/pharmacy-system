@@ -11,4 +11,7 @@ public interface Expirable {
     LocalDate getExpiryDate();
 
     boolean isExpired();
+
+    /** Days left until expiry (negative if already expired). */
+    long daysToExpiry();
 }

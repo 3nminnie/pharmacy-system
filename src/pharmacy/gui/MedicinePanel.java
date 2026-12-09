@@ -26,7 +26,7 @@ public class MedicinePanel extends JPanel implements Refreshable {
     private final InventoryService inventoryService = new InventoryService();
 
     private final DefaultTableModel tableModel = GuiUtil.createReadOnlyModel(
-            "ID", "Name", "Type", "Detail", "Price", "Sell (RM)", "Qty", "Expiry", "Status");
+            "ID", "Name", "Type", "Detail", "Price", "Sell (RM)", "Qty", "Expiry (days left)", "Status");
     private final JTable table = new JTable(tableModel);
 
     private final JTextField searchField = new JTextField(20);
@@ -97,7 +97,7 @@ public class MedicinePanel extends JPanel implements Refreshable {
         }
 
         // Column widths so the names and details are not cut off
-        int[] widths = {35, 150, 75, 150, 55, 70, 40, 85, 75};
+        int[] widths = {35, 160, 90, 180, 60, 80, 45, 160, 90};
         for (int i = 0; i < widths.length; i++) {
             table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
@@ -113,7 +113,7 @@ public class MedicinePanel extends JPanel implements Refreshable {
 
     private JPanel buildForm() {
         JPanel form = GuiUtil.titledPanel("Medicine details", new BorderLayout(0, 10));
-        form.setPreferredSize(new Dimension(320, 0));
+        form.setPreferredSize(new Dimension(380, 0));
 
         storageArea.setEditable(false);
         storageArea.setLineWrap(true);
@@ -190,7 +190,7 @@ public class MedicinePanel extends JPanel implements Refreshable {
                         String.format("%.2f", m.getPrice()),
                         String.format("%.2f", m.calculatePrice()),
                         m.getQuantity(),
-                        m.getExpiryDate().toString(),
+                        m.getExpiryDate().toString() + " (" + m.daysToExpiry() + "d)",
                         status});
             }
             clearForm();

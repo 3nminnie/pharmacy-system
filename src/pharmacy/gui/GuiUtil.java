@@ -18,9 +18,24 @@ public final class GuiUtil {
     public static final Color WARNING    = new Color(0xE6, 0x7E, 0x22);
     public static final Color TEXT_DARK  = new Color(0x2C, 0x3E, 0x50);
 
-    public static final Font TITLE_FONT = new Font("SansSerif", Font.BOLD, 22);
-    public static final Font LABEL_FONT = new Font("SansSerif", Font.PLAIN, 13);
-    public static final Font BOLD_FONT  = new Font("SansSerif", Font.BOLD, 13);
+    // Clean, easy-to-read font. Segoe UI is the standard Windows font and is
+    // used by most hospital and pharmacy software. If it is missing we try the next one.
+    public static final String FONT_NAME = pickFont("Segoe UI", "Calibri", "Arial", "SansSerif");
+
+    public static final Font TITLE_FONT = new Font(FONT_NAME, Font.BOLD, 28);
+    public static final Font LABEL_FONT = new Font(FONT_NAME, Font.PLAIN, 16);
+    public static final Font BOLD_FONT  = new Font(FONT_NAME, Font.BOLD, 16);
+
+    private static String pickFont(String... names) {
+        java.util.Set<String> available = new java.util.HashSet<String>(java.util.Arrays.asList(
+                GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()));
+        for (String name : names) {
+            if (available.contains(name)) {
+                return name;
+            }
+        }
+        return "SansSerif";
+    }
 
     private GuiUtil() { }
 
@@ -29,7 +44,19 @@ public final class GuiUtil {
         try {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
         } catch (Exception ignored) {
-            
+
+        }
+        applyDefaultFonts();
+    }
+
+    // Makes every standard component (text boxes, drop-downs, pop-ups...) use our bigger font
+    private static void applyDefaultFonts() {
+        String[] keys = {"Label.font", "Button.font", "TextField.font", "PasswordField.font",
+                "TextArea.font", "ComboBox.font", "Table.font", "List.font", "TabbedPane.font",
+                "OptionPane.messageFont", "OptionPane.buttonFont", "TitledBorder.font",
+                "CheckBox.font", "ToolTip.font", "FormattedTextField.font"};
+        for (String key : keys) {
+            UIManager.put(key, LABEL_FONT);
         }
     }
 
@@ -78,7 +105,7 @@ public final class GuiUtil {
         button.setOpaque(true);
         button.setBorderPainted(false);
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        button.setBorder(BorderFactory.createEmptyBorder(8, 18, 8, 18));
+        button.setBorder(BorderFactory.createEmptyBorder(10, 22, 10, 22));
         return button;
     }
 
@@ -94,7 +121,7 @@ public final class GuiUtil {
     }
 
     public static void styleTable(JTable table) {
-        table.setRowHeight(26);
+        table.setRowHeight(34);
         table.setFont(LABEL_FONT);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setSelectionBackground(new Color(0xB2, 0xDF, 0xDB));
@@ -108,6 +135,27 @@ public final class GuiUtil {
         header.setBackground(PRIMARY);
         header.setForeground(Color.WHITE);
         header.setReorderingAllowed(false);
+
+        // Our own header renderer, so the column titles are always visible
+        // (the Windows look and feel ignores the header colours otherwise)
+        header.setDefaultRenderer(new DefaultTableCellRenderer() {
+            {
+                setHorizontalAlignment(SwingConstants.CENTER);
+                setOpaque(true);
+            }
+
+            @Override
+            public Component getTableCellRendererComponent(JTable t, Object value,
+                    boolean isSelected, boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(t, value, false, false, row, column);
+                setBackground(PRIMARY);
+                setForeground(Color.WHITE);
+                setFont(BOLD_FONT);
+                setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, PRIMARY_DK));
+                return this;
+            }
+        });
+        header.setPreferredSize(new Dimension(header.getPreferredSize().width, 40));
 
         
         if (table.getColumnCount() > 0) {
