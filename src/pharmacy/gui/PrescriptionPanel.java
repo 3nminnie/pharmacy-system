@@ -88,7 +88,7 @@ public class PrescriptionPanel extends JPanel implements Refreshable, ActionList
         lblTotal = new JLabel("Total: RM 0.00");
         lblTotal.setFont(GuiUtil.BOLD_FONT);
         btnClear = GuiUtil.createButton("Clear", Color.GRAY);
-        btnDispense = GuiUtil.createButton("Dispense");
+        btnDispense = GuiUtil.createButton("Checkout / Pay");
         bottomPanel.add(lblTotal);
         bottomPanel.add(btnClear);
         bottomPanel.add(btnDispense);
@@ -173,10 +173,14 @@ public class PrescriptionPanel extends JPanel implements Refreshable, ActionList
             prescription.addItem(item);
         }
 
-        double total = dispensingService.calculateTotal(prescription);
-        dispensingService.dispense(prescription);   
-
-        GuiUtil.showInfo(this, "Dispensed successfully.\nTotal: RM " + String.format("%.2f", total));
+        // Check stock first, then open the bill page (discount, tax, payment)
+        dispensingService.checkPrescription(prescription);
+        BillDialog dialog = new BillDialog(this, prescription);
+        dialog.setVisible(true);
+        if (!dialog.isPaid()) {
+            return;
+        }
+        new ReceiptDialog(this, dialog.getPaidBill()).setVisible(true);
         clearPrescription();
         refresh();   
     }

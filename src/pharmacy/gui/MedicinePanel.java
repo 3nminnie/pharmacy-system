@@ -6,6 +6,7 @@ import pharmacy.model.Syrup;
 import pharmacy.model.Tablet;
 import pharmacy.service.BusinessException;
 import pharmacy.service.InventoryService;
+import pharmacy.service.AuthService;
 import pharmacy.service.Validator;
 
 import javax.swing.*;
@@ -26,7 +27,7 @@ public class MedicinePanel extends JPanel implements Refreshable {
     private final InventoryService inventoryService = new InventoryService();
 
     private final DefaultTableModel tableModel = GuiUtil.createReadOnlyModel(
-            "ID", "Name", "Type", "Detail", "Price", "Sell (RM)", "Qty", "Expiry (days left)", "Status");
+            "ID", "Name", "Type", "Detail", "Price", "Sell (RM)", "Qty", "Expiry (days left)", "Status", "Supplier(s)");
     private final JTable table = new JTable(tableModel);
 
     private final JTextField searchField = new JTextField(20);
@@ -97,7 +98,7 @@ public class MedicinePanel extends JPanel implements Refreshable {
         }
 
         // Column widths so the names and details are not cut off
-        int[] widths = {35, 160, 90, 180, 60, 80, 45, 160, 90};
+        int[] widths = {35, 150, 80, 160, 55, 70, 40, 140, 80, 160};
         for (int i = 0; i < widths.length; i++) {
             table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
@@ -174,6 +175,7 @@ public class MedicinePanel extends JPanel implements Refreshable {
     public void refresh() {
         try {
             List<Medicine> medicines = inventoryService.getAllMedicines();
+            java.util.Map<Integer, String> suppliers = new pharmacy.dao.SupplierDAO().findSupplierNamesByMedicine();
             tableModel.setRowCount(0);
             for (Medicine m : medicines) {
                 String status = "OK";
@@ -191,11 +193,14 @@ public class MedicinePanel extends JPanel implements Refreshable {
                         String.format("%.2f", m.calculatePrice()),
                         m.getQuantity(),
                         m.getExpiryDate().toString() + " (" + m.daysToExpiry() + "d)",
-                        status});
+                        status,
+                        suppliers.get(m.getId()) == null ? "-" : suppliers.get(m.getId())});
             }
             clearForm();
         } catch (BusinessException ex) {
             GuiUtil.showError(this, ex.getMessage());
+        } catch (java.sql.SQLException ex) {
+            GuiUtil.showError(this, pharmacy.dao.DBConnection.friendlyMessage(ex));
         }
     }
 
@@ -206,6 +211,7 @@ public class MedicinePanel extends JPanel implements Refreshable {
             Medicine medicine = readForm(0);
             inventoryService.addMedicine(medicine);
             GuiUtil.showInfo(this, "Medicine added.");
+            AuthService.log("ADD MEDICINE", nameField.getText().trim());
             refresh();
         } catch (BusinessException ex) {
             GuiUtil.showError(this, ex.getMessage());
@@ -221,6 +227,7 @@ public class MedicinePanel extends JPanel implements Refreshable {
             Medicine medicine = readForm(selectedId);
             inventoryService.updateMedicine(medicine);
             GuiUtil.showInfo(this, "Medicine updated.");
+            AuthService.log("UPDATE MEDICINE", nameField.getText().trim());
             refresh();
         } catch (BusinessException ex) {
             GuiUtil.showError(this, ex.getMessage());
@@ -237,6 +244,8 @@ public class MedicinePanel extends JPanel implements Refreshable {
         }
         try {
             inventoryService.deleteMedicine(selectedId);
+            AuthService.log("DELETE MEDICINE", nameField.getText().trim());
+            GuiUtil.showInfo(this, "Medicine deleted.");
             refresh();
         } catch (BusinessException ex) {
             GuiUtil.showError(this, ex.getMessage());
@@ -248,7 +257,7 @@ public class MedicinePanel extends JPanel implements Refreshable {
     // Reads the form and builds the right kind of Medicine (polymorphism)
     private Medicine readForm(int id) throws BusinessException {
         String name = nameField.getText().trim();
-        Validator.checkNotEmpty(name, "Name");
+        Validator.checkItemName(name, "Name");
 
         double price = Validator.toDouble(priceField.getText(), "Price");
         int quantity = Validator.toInt(quantityField.getText(), "Quantity");

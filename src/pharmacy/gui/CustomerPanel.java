@@ -6,6 +6,7 @@ import pharmacy.model.Customer;
 import pharmacy.model.Prescription;
 import pharmacy.model.PrescriptionItem;
 import pharmacy.service.BusinessException;
+import pharmacy.service.AuthService;
 import pharmacy.service.Validator;
 
 import javax.swing.*;
@@ -57,7 +58,14 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
         for (int i = 0; i < widths.length; i++) {
             historyTable.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
-        JPanel history = GuiUtil.titledPanel("Prescription history of the selected customer", new BorderLayout());
+        historyTable.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2) {
+                    showReceipt();
+                }
+            }
+        });
+        JPanel history = GuiUtil.titledPanel("Prescription history of the selected customer (double-click a row to see the receipt)", new BorderLayout());
         history.add(new JScrollPane(historyTable), BorderLayout.CENTER);
 
         // top half = customers, bottom half = history of the selected customer
@@ -144,13 +152,14 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
     private void addCustomer() throws Exception {
         String name = txtName.getText().trim();
         String phone = txtPhone.getText().trim();
-        Validator.checkNotEmpty(name, "Name");
+        Validator.checkPersonName(name, "Name");
         Validator.checkPhone(phone);
 
         Customer customer = new Customer(0, name, phone);   // id 0: the database creates the real id
         customerDAO.insert(customer);
 
         GuiUtil.showInfo(this, "Customer added.");
+        AuthService.log("ADD CUSTOMER", name);
         clearForm();
         refresh();
     }
@@ -159,13 +168,14 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
         int id = getSelectedId();
         String name = txtName.getText().trim();
         String phone = txtPhone.getText().trim();
-        Validator.checkNotEmpty(name, "Name");
+        Validator.checkPersonName(name, "Name");
         Validator.checkPhone(phone);
 
         Customer customer = new Customer(id, name, phone);
         customerDAO.update(customer);
 
         GuiUtil.showInfo(this, "Customer updated.");
+        AuthService.log("UPDATE CUSTOMER", name);
         clearForm();
         refresh();
     }
@@ -174,6 +184,8 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
         int id = getSelectedId();
         if (GuiUtil.confirm(this, "Delete this customer?")) {
             customerDAO.delete(id);
+            AuthService.log("DELETE CUSTOMER", String.valueOf(id));
+            GuiUtil.showInfo(this, "Customer deleted.");
             clearForm();
             refresh();
         }
@@ -185,6 +197,24 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
             throw new BusinessException("Please click a customer in the table first.");
         }
         return Integer.parseInt(table.getValueAt(row, 0).toString());
+    }
+
+    private void showReceipt() {
+        int row = historyTable.getSelectedRow();
+        if (row == -1) {
+            return;
+        }
+        try {
+            int prescriptionId = Integer.parseInt(historyTable.getValueAt(row, 0).toString());
+            pharmacy.model.Bill bill = new pharmacy.dao.BillDAO().findByPrescriptionId(prescriptionId);
+            if (bill == null) {
+                GuiUtil.showInfo(this, "This old prescription has no bill.");
+                return;
+            }
+            new ReceiptDialog(this, bill).setVisible(true);
+        } catch (Exception e) {
+            GuiUtil.showError(this, "Could not open the receipt: " + pharmacy.dao.DBConnection.friendlyMessage(e));
+        }
     }
 
     private void loadHistory(int customerId) {

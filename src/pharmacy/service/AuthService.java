@@ -22,7 +22,7 @@ public class AuthService {
         try {
             pharmacist = pharmacistDAO.findByUsername(username.trim());
         } catch (Exception e) {
-            throw new BusinessException("Database error: " + e.getMessage());
+            throw new BusinessException(pharmacy.dao.DBConnection.friendlyMessage(e));
         }
 
         if (pharmacist == null) {
@@ -33,6 +33,7 @@ public class AuthService {
         }
 
         currentUser = pharmacist;
+        pharmacy.dao.ActivityLogDAO.log(pharmacist.getUsername(), "LOGIN", pharmacist.getUsername() + " logged in");
         return pharmacist;
     }
 
@@ -50,5 +51,11 @@ public class AuthService {
 
     public static boolean isAdmin() {
         return currentUser != null && currentUser.getRole().equalsIgnoreCase("ADMIN");
+    }
+
+    /** Writes one line to the activity log with the name of the user who is logged in. */
+    public static void log(String action, String details) {
+        String user = currentUser == null ? "?" : currentUser.getUsername();
+        pharmacy.dao.ActivityLogDAO.log(user, action, details);
     }
 }

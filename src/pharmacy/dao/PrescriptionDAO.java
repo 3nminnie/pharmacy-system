@@ -77,7 +77,7 @@ public class PrescriptionDAO {
     }
 
     private void loadItems(Connection conn, Prescription p) throws SQLException {
-        String sql = "SELECT pi.quantity AS item_qty, "
+        String sql = "SELECT pi.quantity AS item_qty, pi.unit_price AS item_price, "
                 + "m.id, m.name, m.price, m.quantity, m.expiry_date, m.type, m.extra_value "
                 + "FROM prescription_item pi "
                 + "JOIN medicine m ON pi.medicine_id = m.id "
@@ -87,7 +87,8 @@ public class PrescriptionDAO {
             ps.setInt(1, p.getId());
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    p.addItem(new PrescriptionItem(MedicineDAO.readRow(rs), rs.getInt("item_qty")));
+                    p.addItem(new PrescriptionItem(MedicineDAO.readRow(rs), rs.getInt("item_qty"),
+                            rs.getDouble("item_price")));
                 }
             }
         }
@@ -112,12 +113,13 @@ public class PrescriptionDAO {
             }
         }
 
-        String itemSql = "INSERT INTO prescription_item (prescription_id, medicine_id, quantity) VALUES (?, ?, ?)";
+        String itemSql = "INSERT INTO prescription_item (prescription_id, medicine_id, quantity, unit_price) VALUES (?, ?, ?, ?)";
         try (PreparedStatement ps = conn.prepareStatement(itemSql)) {
             for (PrescriptionItem item : p.getItems()) {
                 ps.setInt(1, p.getId());
                 ps.setInt(2, item.getMedicine().getId());
                 ps.setInt(3, item.getQuantity());
+                ps.setDouble(4, item.getUnitPrice());
                 ps.executeUpdate();
             }
         }

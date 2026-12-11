@@ -31,7 +31,7 @@ public class LoginFrame extends JFrame {
         root.setBackground(GuiUtil.BACKGROUND);
 
         // Header banner
-        JPanel header = new JPanel(new GridLayout(2, 1));
+        JPanel header = new JPanel(new GridLayout(3, 1));
         header.setBackground(GuiUtil.PRIMARY);
         header.setBorder(BorderFactory.createEmptyBorder(18, 10, 18, 10));
         JLabel title = new JLabel("Pharmacy Stock & Prescription System", SwingConstants.CENTER);
@@ -42,6 +42,10 @@ public class LoginFrame extends JFrame {
         subtitle.setForeground(Color.WHITE);
         header.add(title);
         header.add(subtitle);
+        JLabel target = new JLabel("Database: " + pharmacy.dao.DBConnection.describeTarget(), SwingConstants.CENTER);
+        target.setFont(new Font(GuiUtil.FONT_NAME, Font.PLAIN, 12));
+        target.setForeground(new Color(0xD5, 0xEC, 0xEA));
+        header.add(target);
         root.add(header, BorderLayout.NORTH);
 
         // Form
@@ -94,7 +98,7 @@ public class LoginFrame extends JFrame {
             passwordField.setText("");
             passwordField.requestFocusInWindow();
         } catch (Exception ex) {
-            GuiUtil.showError(this, "Could not log in: " + ex.getMessage());
+            GuiUtil.showError(this, "Could not log in: " + pharmacy.dao.DBConnection.friendlyMessage(ex));
         }
     }
 }
