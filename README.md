@@ -1,14 +1,19 @@
-# Pharmacy Stock & Prescription Management System
+# HSLA Pharmacy – Stock & Prescription Management System
 
-A Java desktop application for a small pharmacy to manage medicine stock, suppliers, customers, staff and prescriptions. Built with Java Swing and MySQL (JDBC) as a group project for BIC1224 Object-Oriented Programming at UCSI University.
+![HSLA Pharmacy logo](docs/hsla-logo.png)
+
+A Java desktop application for HSLA Pharmacy to manage medicine stock, suppliers, customers, staff and prescriptions. Built with Java Swing and MySQL (JDBC) as a group project for BIC1224 Object-Oriented Programming at UCSI University.
 
 ## Features
-- Login for admin and pharmacist accounts
-- Medicine stock: add, edit, delete and search tablets, syrups and injections, with expiry dates, days left to expiry, and expired / low-stock highlighting
+- Login for admin and pharmacist accounts; passwords stored as salted PBKDF2 hashes; each user can change their own password
+- Medicine stock: add, edit, delete and search tablets, syrups and injections, with expiry dates, days left to expiry, and expired / expiring-soon (30 days) / low-stock highlighting
+- Stock In screen: receive deliveries from suppliers (with invoice number) and write off expired or damaged stock; every stock change is kept in a stock history
 - Suppliers, and the medicines each supplier provides
-- Customers and each customer's prescription history
-- Dispensing a prescription: checks stock and expiry, reduces stock, and saves everything in one database transaction (rolls back on error)
-- Staff management and a dashboard with a stock and expiry overview
+- Customers with allergies, and each customer's prescription history
+- Dispensing a prescription: checks stock and expiry, warns about the customer's allergies, requires a doctor's name for prescription-only medicines (injections), then bill, payment and receipt
+- Stock is taken safely: the database checks there is enough left in the same statement, so stock never goes negative, even with two cashiers at once; everything is saved in one transaction (rolls back on error)
+- Deleting a medicine, customer, supplier or staff account hides it but keeps old prescriptions and bills intact
+- Staff management and a dashboard with stock, expiry, sales and activity overviews
 
 Purchase orders, online payment and delivery are not included (out of scope).
 
@@ -41,9 +46,9 @@ run.bat        Compile and start the app
 
 ## OOP concepts used
 - **Abstract classes:** `Person`, `Medicine`
-- **Interfaces:** `Expirable`, `Refreshable`
-- **Inheritance:** `Customer` and `Pharmacist` extend `Person`; `Tablet`, `Syrup` and `Injection` extend `Medicine`
-- **Polymorphism:** `calculatePrice()`, `getStorageInstruction()`, `getRole()`
+- **Interfaces:** `Expirable` (with a default method `isExpiringWithin()`), `Refreshable`
+- **Inheritance:** `Customer` and `Pharmacist` extend `Person`; `Tablet`, `Syrup` and `Injection` extend `Medicine`; `CashPayment`, `CardPayment`, `BankTransferPayment` and `EWalletPayment` extend `Payment`
+- **Polymorphism:** `calculatePrice()`, `getStorageInstruction()`, `getRole()`, `requiresPrescription()` (only `Injection` returns true), `Payment.validate()`
 - **Encapsulation:** private fields with getters and setters
 - **Aggregation and composition:** `Supplier` has `Medicine`; `Prescription` is made of `PrescriptionItem`
 

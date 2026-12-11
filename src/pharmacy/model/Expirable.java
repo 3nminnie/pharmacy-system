@@ -14,4 +14,9 @@ public interface Expirable {
 
     /** Days left until expiry (negative if already expired). */
     long daysToExpiry();
+
+    /** True if not expired yet but it will expire within the given number of days. */
+    default boolean isExpiringWithin(int days) {
+        return !isExpired() && daysToExpiry() <= days;
+    }
 }

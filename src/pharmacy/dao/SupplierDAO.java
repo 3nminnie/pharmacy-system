@@ -17,7 +17,7 @@ public class SupplierDAO {
     // READ: get all suppliers
     public List<Supplier> findAll() throws SQLException {
         List<Supplier> list = new ArrayList<Supplier>();
-        String sql = "SELECT id, name, phone, email, address FROM supplier ORDER BY id";
+        String sql = "SELECT id, name, phone, email, address FROM supplier WHERE active = 1 ORDER BY id";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
@@ -73,7 +73,7 @@ public class SupplierDAO {
         String sql = "SELECT m.id, m.name, m.price, m.quantity, m.expiry_date, m.type, m.extra_value "
                 + "FROM supplier_medicine sm "
                 + "JOIN medicine m ON sm.medicine_id = m.id "
-                + "WHERE sm.supplier_id = ? ORDER BY m.name";
+                + "WHERE sm.supplier_id = ? AND m.active = 1 ORDER BY m.name";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -115,9 +115,9 @@ public class SupplierDAO {
         }
     }
 
-    // DELETE: remove a supplier
+    // DELETE (soft delete): the supplier is hidden, but the stock history that names it stays
     public void delete(int id) throws SQLException {
-        String sql = "DELETE FROM supplier WHERE id = ?";
+        String sql = "UPDATE supplier SET active = 0 WHERE id = ?";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -125,5 +125,37 @@ public class SupplierDAO {
             ps.setInt(1, id);
             ps.executeUpdate();
         }
+    }
+
+    // READ: for every medicine id, the names of the suppliers that supply it (for the Medicine screen)
+    public java.util.Map<Integer, String> findSupplierNamesByMedicine() throws SQLException {
+        java.util.Map<Integer, String> map = new java.util.HashMap<Integer, String>();
+        String sql = "SELECT sm.medicine_id, s.name FROM supplier_medicine sm "
+                + "JOIN supplier s ON sm.supplier_id = s.id WHERE s.active = 1 ORDER BY s.name";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                int id = rs.getInt("medicine_id");
+                String old = map.get(id);
+                map.put(id, old == null ? rs.getString("name") : old + ", " + rs.getString("name"));
+            }
+        }
+        return map;
+    }
+
+    // READ: how many medicines each supplier supplies (supplier id -> count)
+    public java.util.Map<Integer, Integer> countMedicinesBySupplier() throws SQLException {
+        java.util.Map<Integer, Integer> map = new java.util.HashMap<Integer, Integer>();
+        String sql = "SELECT sm.supplier_id, COUNT(*) AS total FROM supplier_medicine sm "
+                + "JOIN medicine m ON sm.medicine_id = m.id WHERE m.active = 1 GROUP BY sm.supplier_id";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                map.put(rs.getInt("supplier_id"), rs.getInt("total"));
+            }
+        }
+        return map;
     }
 }

@@ -25,13 +25,17 @@ public class PrescriptionPanel extends JPanel implements Refreshable, ActionList
     private MedicineDAO medicineDAO;
     private DispensingService dispensingService;
 
-    private List<Customer> customers;                
-    private List<Medicine> medicines;                
-    private List<PrescriptionItem> items;             
+    private List<Customer> customers;
+    private List<Medicine> medicines;
+    private List<PrescriptionItem> items;
+    // "customerId:medicineId" pairs the pharmacist already accepted despite an allergy warning
+    private java.util.Set<String> acceptedWarnings = new java.util.HashSet<String>();
 
     private JComboBox<String> cboCustomer;
     private JComboBox<String> cboMedicine;
     private JTextField txtQuantity;
+    private JTextField txtDoctor;
+    private JLabel lblAllergies;
     private JButton btnAddItem;
     private JButton btnRemoveItem;
     private JButton btnDispense;
@@ -52,27 +56,42 @@ public class PrescriptionPanel extends JPanel implements Refreshable, ActionList
         setBackground(GuiUtil.BACKGROUND);
         setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
 
-        // Top: title, then choose customer and medicine
+        // Top: title, then customer + doctor, then medicine + quantity
         JPanel topPanel = new JPanel(new BorderLayout(0, 10));
         topPanel.setOpaque(false);
         topPanel.add(GuiUtil.createTitle("Prescription & Dispensing"), BorderLayout.NORTH);
 
-        JPanel choosePanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        choosePanel.setOpaque(false);
         cboCustomer = new JComboBox<String>();
         cboMedicine = new JComboBox<String>();
         txtQuantity = new JTextField(5);
+        txtDoctor = new JTextField(18);
+        txtDoctor.setToolTipText("Leave empty for an over-the-counter sale. Needed for medicines marked [Rx].");
+        lblAllergies = new JLabel(" ");
+        lblAllergies.setFont(GuiUtil.BOLD_FONT);
         btnAddItem = GuiUtil.createButton("Add to list");
         btnRemoveItem = GuiUtil.createButton("Remove", GuiUtil.DANGER);
 
-        choosePanel.add(GuiUtil.createLabel("Customer:"));
-        choosePanel.add(cboCustomer);
-        choosePanel.add(GuiUtil.createLabel("Medicine:"));
-        choosePanel.add(cboMedicine);
-        choosePanel.add(GuiUtil.createLabel("Qty:"));
-        choosePanel.add(txtQuantity);
-        choosePanel.add(btnAddItem);
-        choosePanel.add(btnRemoveItem);
+        JPanel customerRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        customerRow.setOpaque(false);
+        customerRow.add(GuiUtil.createLabel("Customer:"));
+        customerRow.add(cboCustomer);
+        customerRow.add(GuiUtil.createLabel("  Doctor (if prescribed):"));
+        customerRow.add(txtDoctor);
+        customerRow.add(lblAllergies);
+
+        JPanel medicineRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        medicineRow.setOpaque(false);
+        medicineRow.add(GuiUtil.createLabel("Medicine:"));
+        medicineRow.add(cboMedicine);
+        medicineRow.add(GuiUtil.createLabel("Qty:"));
+        medicineRow.add(txtQuantity);
+        medicineRow.add(btnAddItem);
+        medicineRow.add(btnRemoveItem);
+
+        JPanel choosePanel = new JPanel(new GridLayout(2, 1, 0, 8));
+        choosePanel.setOpaque(false);
+        choosePanel.add(customerRow);
+        choosePanel.add(medicineRow);
         topPanel.add(choosePanel, BorderLayout.CENTER);
         add(topPanel, BorderLayout.NORTH);
 
@@ -80,15 +99,18 @@ public class PrescriptionPanel extends JPanel implements Refreshable, ActionList
                 "No", "Medicine", "Type", "Qty", "Unit price (RM)", "Subtotal (RM)", "Storage");
         table = new JTable(tableModel);
         GuiUtil.styleTable(table);
-        table.setAutoCreateRowSorter(false);  
+        table.setAutoCreateRowSorter(false);
         add(new JScrollPane(table), BorderLayout.CENTER);
 
         JPanel bottomPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         bottomPanel.setOpaque(false);
+        JLabel legend = new JLabel("[Rx] = needs a doctor's prescription     ");
+        legend.setForeground(Color.GRAY);
         lblTotal = new JLabel("Total: RM 0.00");
         lblTotal.setFont(GuiUtil.BOLD_FONT);
         btnClear = GuiUtil.createButton("Clear", Color.GRAY);
-        btnDispense = GuiUtil.createButton("Dispense");
+        btnDispense = GuiUtil.createButton("Checkout / Pay");
+        bottomPanel.add(legend);
         bottomPanel.add(lblTotal);
         bottomPanel.add(btnClear);
         bottomPanel.add(btnDispense);
@@ -98,6 +120,7 @@ public class PrescriptionPanel extends JPanel implements Refreshable, ActionList
         btnRemoveItem.addActionListener(this);
         btnClear.addActionListener(this);
         btnDispense.addActionListener(this);
+        cboCustomer.addActionListener(e -> showAllergies());
         // MainFrame calls refresh() when this tab is opened
     }
 
@@ -111,11 +134,13 @@ public class PrescriptionPanel extends JPanel implements Refreshable, ActionList
             }
             medicines = medicineDAO.findAll();
             for (Medicine m : medicines) {
-                cboMedicine.addItem(m.getName() + " - " + m.getQuantity() + " left");
+                String rx = m.requiresPrescription() ? " [Rx]" : "";
+                cboMedicine.addItem(m.getName() + rx + " - " + m.getQuantity() + " left");
             }
         } catch (Exception e) {
-            GuiUtil.showError(this, "Could not load data: " + e.getMessage());
+            GuiUtil.showError(this, "Could not load data: " + pharmacy.dao.DBConnection.friendlyMessage(e));
         }
+        showAllergies();
     }
 
     public void actionPerformed(ActionEvent e) {
@@ -134,6 +159,40 @@ public class PrescriptionPanel extends JPanel implements Refreshable, ActionList
         }
     }
 
+    private Customer selectedCustomer() {
+        int index = cboCustomer.getSelectedIndex();
+        return index == -1 || index >= customers.size() ? null : customers.get(index);
+    }
+
+    // Shows the allergies of the chosen customer in red so the pharmacist always sees them
+    private void showAllergies() {
+        Customer customer = selectedCustomer();
+        if (customer != null && customer.hasAllergies()) {
+            lblAllergies.setText("  Allergies: " + customer.getAllergies());
+            lblAllergies.setForeground(GuiUtil.DANGER);
+        } else {
+            lblAllergies.setText(customer == null ? " " : "  No known allergies");
+            lblAllergies.setForeground(Color.GRAY);
+        }
+    }
+
+    /** Asks the pharmacist to confirm if the customer is allergic to this medicine. */
+    private boolean allergyOk(Customer customer, Medicine medicine) {
+        List<String> conflicts = DispensingService.findAllergyConflicts(customer, medicine);
+        String key = customer.getId() + ":" + medicine.getId();
+        if (conflicts.isEmpty() || acceptedWarnings.contains(key)) {
+            return true;
+        }
+        boolean ok = GuiUtil.confirm(this, "WARNING: " + customer.getName() + " is allergic to "
+                + String.join(", ", conflicts) + ".\n" + medicine.getName()
+                + " may not be safe for this customer.\n\nContinue anyway?");
+        if (ok) {
+            acceptedWarnings.add(key);
+            AuthService.log("ALLERGY OVERRIDE", customer.getName() + " / " + medicine.getName());
+        }
+        return ok;
+    }
+
     private void addItem() throws BusinessException {
         int index = cboMedicine.getSelectedIndex();
         if (index == -1) {
@@ -147,7 +206,28 @@ public class PrescriptionPanel extends JPanel implements Refreshable, ActionList
             throw new BusinessException(medicine.getName() + " is expired.");
         }
 
-        items.add(new PrescriptionItem(medicine, quantity));
+        // The same medicine twice becomes one line with the quantities added up
+        PrescriptionItem existing = null;
+        for (PrescriptionItem item : items) {
+            if (item.getMedicine().getId() == medicine.getId()) {
+                existing = item;
+            }
+        }
+        int newTotal = quantity + (existing == null ? 0 : existing.getQuantity());
+        if (newTotal > medicine.getQuantity()) {
+            throw new BusinessException("Not enough " + medicine.getName() + ". Only "
+                    + medicine.getQuantity() + " left" + (existing == null ? "." : ", and "
+                    + existing.getQuantity() + " are already on the list."));
+        }
+        if (existing == null && !allergyOk(selectedCustomer(), medicine)) {
+            return;
+        }
+
+        if (existing != null) {
+            existing.setQuantity(newTotal);
+        } else {
+            items.add(new PrescriptionItem(medicine, quantity));
+        }
         txtQuantity.setText("");
         showItems();
     }
@@ -162,23 +242,37 @@ public class PrescriptionPanel extends JPanel implements Refreshable, ActionList
     }
 
     private void dispense() throws BusinessException {
-        int index = cboCustomer.getSelectedIndex();
-        if (index == -1) {
+        Customer customer = selectedCustomer();
+        if (customer == null) {
             throw new BusinessException("Please choose a customer.");
         }
+        String doctor = txtDoctor.getText().trim();
+        Validator.checkDoctorName(doctor);
 
         // The pharmacist who logged in (saved by AuthService at login)
-        Prescription prescription = new Prescription(customers.get(index), AuthService.getCurrentUser());
+        Prescription prescription = new Prescription(customer, AuthService.getCurrentUser());
+        prescription.setDoctorName(doctor);
         for (PrescriptionItem item : items) {
             prescription.addItem(item);
         }
 
-        double total = dispensingService.calculateTotal(prescription);
-        dispensingService.dispense(prescription);   
+        // Check stock and rules first, then the allergies again (the customer may have changed)
+        dispensingService.checkPrescription(prescription);
+        for (PrescriptionItem item : items) {
+            if (!allergyOk(customer, item.getMedicine())) {
+                return;
+            }
+        }
 
-        GuiUtil.showInfo(this, "Dispensed successfully.\nTotal: RM " + String.format("%.2f", total));
+        // Open the bill page (discount, tax, payment)
+        BillDialog dialog = new BillDialog(this, prescription);
+        dialog.setVisible(true);
+        if (!dialog.isPaid()) {
+            return;
+        }
+        new ReceiptDialog(this, dialog.getPaidBill()).setVisible(true);
         clearPrescription();
-        refresh();   
+        refresh();
     }
 
     private void showItems() {
@@ -187,14 +281,14 @@ public class PrescriptionPanel extends JPanel implements Refreshable, ActionList
         int number = 1;
         for (PrescriptionItem item : items) {
             Medicine m = item.getMedicine();
-            double unitPrice = m.calculatePrice();
-            double subtotal = unitPrice * item.getQuantity();
+            double unitPrice = item.getUnitPrice();
+            double subtotal = item.getSubtotal();
             total = total + subtotal;
 
             Object[] row = {
                 number,
-                m.getName(),
-                m.getClass().getSimpleName(),         
+                m.getName() + (m.requiresPrescription() ? " [Rx]" : ""),
+                m.getClass().getSimpleName(),
                 item.getQuantity(),
                 String.format("%.2f", unitPrice),
                 String.format("%.2f", subtotal),
@@ -209,6 +303,8 @@ public class PrescriptionPanel extends JPanel implements Refreshable, ActionList
     private void clearPrescription() {
         items.clear();
         txtQuantity.setText("");
+        txtDoctor.setText("");
+        acceptedWarnings.clear();
         showItems();
     }
 }

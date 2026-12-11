@@ -18,10 +18,11 @@ public class LoginFrame extends JFrame {
     private final AuthService authService = new AuthService();
 
     public LoginFrame() {
-        super("Pharmacy System - Login");
+        super(Logo.NAME + " - Login");
+        setIconImages(Logo.windowIcons());
         buildUi();
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(540, 440);
+        setSize(540, 520);
         setResizable(false);
         setLocationRelativeTo(null);
     }
@@ -31,17 +32,31 @@ public class LoginFrame extends JFrame {
         root.setBackground(GuiUtil.BACKGROUND);
 
         // Header banner
-        JPanel header = new JPanel(new GridLayout(2, 1));
+        JPanel header = new JPanel();
+        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
         header.setBackground(GuiUtil.PRIMARY);
-        header.setBorder(BorderFactory.createEmptyBorder(18, 10, 18, 10));
-        JLabel title = new JLabel("Pharmacy Stock & Prescription System", SwingConstants.CENTER);
-        title.setFont(new Font(GuiUtil.FONT_NAME, Font.BOLD, 24));
+        header.setBorder(BorderFactory.createEmptyBorder(20, 10, 16, 10));
+        Logo logo = new Logo(84, true);
+        logo.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JLabel title = new JLabel("Stock & Prescription System", SwingConstants.CENTER);
+        title.setFont(new Font(GuiUtil.FONT_NAME, Font.BOLD, 20));
         title.setForeground(Color.WHITE);
+        title.setAlignmentX(Component.CENTER_ALIGNMENT);
         JLabel subtitle = new JLabel("Please log in to continue", SwingConstants.CENTER);
         subtitle.setFont(GuiUtil.LABEL_FONT);
         subtitle.setForeground(Color.WHITE);
+        subtitle.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JLabel target = new JLabel("Database: " + pharmacy.dao.DBConnection.describeTarget(), SwingConstants.CENTER);
+        target.setFont(new Font(GuiUtil.FONT_NAME, Font.PLAIN, 12));
+        target.setForeground(new Color(0xD5, 0xEC, 0xEA));
+        target.setAlignmentX(Component.CENTER_ALIGNMENT);
+        header.add(logo);
+        header.add(Box.createVerticalStrut(12));
         header.add(title);
+        header.add(Box.createVerticalStrut(4));
         header.add(subtitle);
+        header.add(Box.createVerticalStrut(4));
+        header.add(target);
         root.add(header, BorderLayout.NORTH);
 
         // Form
@@ -94,7 +109,7 @@ public class LoginFrame extends JFrame {
             passwordField.setText("");
             passwordField.requestFocusInWindow();
         } catch (Exception ex) {
-            GuiUtil.showError(this, "Could not log in: " + ex.getMessage());
+            GuiUtil.showError(this, "Could not log in: " + pharmacy.dao.DBConnection.friendlyMessage(ex));
         }
     }
 }

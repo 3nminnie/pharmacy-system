@@ -34,4 +34,10 @@ public class Injection extends Medicine {
     public String getExtraLabel() {
         return "Dose (mg)";
     }
+
+    /** Injections are never sold over the counter: a doctor must prescribe them. */
+    @Override
+    public boolean requiresPrescription() {
+        return true;
+    }
 }

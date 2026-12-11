@@ -1,0 +1,7 @@
+# Optional. Copy this file to "db.properties" (same folder as run.bat) ONLY if MySQL
+# uses a different port/user. Without this file the defaults below are used.
+host=localhost
+port=3306
+database=pharmacy_db
+user=pharmacy_user
+password=pharmacy123

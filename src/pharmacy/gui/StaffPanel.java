@@ -4,6 +4,9 @@ import pharmacy.dao.PharmacistDAO;
 import pharmacy.model.Pharmacist;
 import pharmacy.service.PasswordUtil;
 
+import pharmacy.service.AuthService;
+import pharmacy.service.Validator;
+import pharmacy.service.BusinessException;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
@@ -144,6 +147,7 @@ public class StaffPanel extends JPanel implements Refreshable {
                     hash,
                     (String) roleBox.getSelectedItem()));
             GuiUtil.showInfo(this, "Staff account added.");
+            AuthService.log("ADD STAFF", usernameField.getText().trim());
             refresh();
         } catch (Exception ex) {
             GuiUtil.showError(this, "Could not add staff: " + ex.getMessage());
@@ -169,6 +173,7 @@ public class StaffPanel extends JPanel implements Refreshable {
                     hash,
                     (String) roleBox.getSelectedItem()));
             GuiUtil.showInfo(this, "Staff account updated.");
+            AuthService.log("UPDATE STAFF", usernameField.getText().trim());
             refresh();
         } catch (Exception ex) {
             GuiUtil.showError(this, "Could not update staff: " + ex.getMessage());
@@ -184,11 +189,15 @@ public class StaffPanel extends JPanel implements Refreshable {
             GuiUtil.showError(this, "You cannot delete the account you are logged in with.");
             return;
         }
-        if (!GuiUtil.confirm(this, "Delete staff account \"" + selected.getUsername() + "\"?")) {
+        if (!GuiUtil.confirm(this, "Delete staff account \"" + selected.getUsername() + "\"?\n"
+                + "They will no longer be able to log in. Their past prescriptions are kept.")) {
             return;
         }
         try {
+            AuthService.requireAdmin();
             pharmacistDAO.delete(selected.getId());
+            AuthService.log("DELETE STAFF", selected.getUsername());
+            GuiUtil.showInfo(this, "Staff account deleted.");
             refresh();
         } catch (Exception ex) {
             GuiUtil.showError(this, "Could not delete staff: " + ex.getMessage());
@@ -198,24 +207,35 @@ public class StaffPanel extends JPanel implements Refreshable {
     // ---------- Helpers ----------
 
     private boolean validateForm(boolean passwordRequired) {
-        if (nameField.getText().trim().isEmpty()) {
-            GuiUtil.showError(this, "Name is required.");
-            return false;
-        }
-        if (!phoneField.getText().trim().matches("[0-9+\\- ]{7,15}")) {
-            GuiUtil.showError(this, "Please enter a valid phone number (7-15 digits).");
-            return false;
-        }
-        if (usernameField.getText().trim().length() < 4) {
-            GuiUtil.showError(this, "Username must be at least 4 characters.");
-            return false;
-        }
-        int len = passwordField.getPassword().length;
-        if ((passwordRequired || len > 0) && len < 6) {
-            GuiUtil.showError(this, "Password must be at least 6 characters.");
+        try {
+            AuthService.requireAdmin();
+            Validator.checkPersonName(nameField.getText(), "Name");
+            Validator.checkPhone(phoneField.getText());
+            Validator.checkUsername(usernameField.getText());
+            String password = new String(passwordField.getPassword());
+            if (passwordRequired || password.length() > 0) {
+                Validator.checkPassword(password);
+            }
+            checkUsernameNotUsed();
+        } catch (BusinessException ex) {
+            GuiUtil.showError(this, ex.getMessage());
             return false;
         }
         return true;
+    }
+
+    // Two staff cannot have the same username
+    private void checkUsernameNotUsed() throws BusinessException {
+        String typed = usernameField.getText().trim();
+        try {
+            // Also checks deleted accounts: their usernames stay reserved so old records are not mixed up
+            int exceptId = selected == null ? 0 : selected.getId();
+            if (pharmacistDAO.isUsernameTaken(typed, exceptId)) {
+                throw new BusinessException("Username \"" + typed + "\" is already used (also by deleted accounts).");
+            }
+        } catch (java.sql.SQLException e) {
+            throw new BusinessException(pharmacy.dao.DBConnection.friendlyMessage(e));
+        }
     }
 
     private void loadSelectedRowIntoForm() {

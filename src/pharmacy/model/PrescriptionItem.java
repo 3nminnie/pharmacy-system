@@ -7,10 +7,23 @@ public class PrescriptionItem {
 
     private Medicine medicine;
     private int quantity;
+    private double unitPrice;   // the price when it was sold, so old bills never change
 
     public PrescriptionItem(Medicine medicine, int quantity) {
         this.medicine = medicine;
         this.quantity = quantity;
+        this.unitPrice = medicine.calculatePrice();
+    }
+
+    // Used when an item is loaded from the database
+    public PrescriptionItem(Medicine medicine, int quantity, double unitPrice) {
+        this.medicine = medicine;
+        this.quantity = quantity;
+        this.unitPrice = unitPrice;
+    }
+
+    public double getUnitPrice() {
+        return unitPrice;
     }
 
     public Medicine getMedicine() {
@@ -26,6 +39,6 @@ public class PrescriptionItem {
     }
 
     public double getSubtotal() {
-        return medicine.calculatePrice() * quantity;
+        return unitPrice * quantity;
     }
 }

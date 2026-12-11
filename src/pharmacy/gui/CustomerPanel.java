@@ -6,6 +6,7 @@ import pharmacy.model.Customer;
 import pharmacy.model.Prescription;
 import pharmacy.model.PrescriptionItem;
 import pharmacy.service.BusinessException;
+import pharmacy.service.AuthService;
 import pharmacy.service.Validator;
 
 import javax.swing.*;
@@ -31,6 +32,7 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
     private JTable table;
     private JTextField txtName;
     private JTextField txtPhone;
+    private JTextField txtAllergies;
     private JButton btnAdd;
     private JButton btnUpdate;
     private JButton btnDelete;
@@ -46,18 +48,25 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
 
         add(GuiUtil.createTitle("Customer Management"), BorderLayout.NORTH);
 
-        tableModel = GuiUtil.createReadOnlyModel("ID", "Name", "Phone");
+        tableModel = GuiUtil.createReadOnlyModel("ID", "Name", "Phone", "Allergies");
         table = new JTable(tableModel);
         GuiUtil.styleTable(table);
 
-        historyModel = GuiUtil.createReadOnlyModel("No", "Date", "Medicines", "Total (RM)", "Pharmacist");
+        historyModel = GuiUtil.createReadOnlyModel("No", "Date", "Medicines", "Total (RM)", "Pharmacist", "Doctor");
         historyTable = new JTable(historyModel);
         GuiUtil.styleTable(historyTable);
-        int[] widths = {60, 160, 340, 110, 130};
+        int[] widths = {60, 160, 320, 100, 120, 150};
         for (int i = 0; i < widths.length; i++) {
             historyTable.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
-        JPanel history = GuiUtil.titledPanel("Prescription history of the selected customer", new BorderLayout());
+        historyTable.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2) {
+                    showReceipt();
+                }
+            }
+        });
+        JPanel history = GuiUtil.titledPanel("Prescription history of the selected customer (double-click a row to see the receipt)", new BorderLayout());
         history.add(new JScrollPane(historyTable), BorderLayout.CENTER);
 
         // top half = customers, bottom half = history of the selected customer
@@ -72,10 +81,13 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
 
         txtName = new JTextField(20);
         txtPhone = new JTextField(20);
+        txtAllergies = new JTextField(20);
+        txtAllergies.setToolTipText("Separate with commas, e.g. Amoxicillin, Aspirin. Leave empty if none.");
         JPanel fields = new JPanel(new GridBagLayout());
         fields.setOpaque(false);
         GuiUtil.addFormRow(fields, 0, "Name *", txtName);
         GuiUtil.addFormRow(fields, 1, "Phone *", txtPhone);
+        GuiUtil.addFormRow(fields, 2, "Allergies", txtAllergies);
         form.add(fields, BorderLayout.NORTH);
 
         btnAdd = GuiUtil.createButton("Add");
@@ -103,6 +115,7 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
                 if (row != -1) {
                     txtName.setText(table.getValueAt(row, 1).toString());
                     txtPhone.setText(table.getValueAt(row, 2).toString());
+                    txtAllergies.setText(table.getValueAt(row, 3).toString());
                     loadHistory(Integer.parseInt(table.getValueAt(row, 0).toString()));
                 }
             }
@@ -115,7 +128,7 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
         try {
             List<Customer> customers = customerDAO.findAll();
             for (Customer c : customers) {
-                Object[] row = {c.getId(), c.getName(), c.getPhone()};
+                Object[] row = {c.getId(), c.getName(), c.getPhone(), c.getAllergies()};
                 tableModel.addRow(row);
             }
         } catch (Exception e) {
@@ -144,13 +157,16 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
     private void addCustomer() throws Exception {
         String name = txtName.getText().trim();
         String phone = txtPhone.getText().trim();
-        Validator.checkNotEmpty(name, "Name");
+        Validator.checkPersonName(name, "Name");
         Validator.checkPhone(phone);
+        String allergies = txtAllergies.getText().trim();
+        Validator.checkAllergies(allergies);
 
-        Customer customer = new Customer(0, name, phone);   // id 0: the database creates the real id
+        Customer customer = new Customer(0, name, phone, allergies);   // id 0: the database creates the real id
         customerDAO.insert(customer);
 
         GuiUtil.showInfo(this, "Customer added.");
+        AuthService.log("ADD CUSTOMER", name);
         clearForm();
         refresh();
     }
@@ -159,21 +175,26 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
         int id = getSelectedId();
         String name = txtName.getText().trim();
         String phone = txtPhone.getText().trim();
-        Validator.checkNotEmpty(name, "Name");
+        Validator.checkPersonName(name, "Name");
         Validator.checkPhone(phone);
+        String allergies = txtAllergies.getText().trim();
+        Validator.checkAllergies(allergies);
 
-        Customer customer = new Customer(id, name, phone);
+        Customer customer = new Customer(id, name, phone, allergies);
         customerDAO.update(customer);
 
         GuiUtil.showInfo(this, "Customer updated.");
+        AuthService.log("UPDATE CUSTOMER", name);
         clearForm();
         refresh();
     }
 
     private void deleteCustomer() throws Exception {
         int id = getSelectedId();
-        if (GuiUtil.confirm(this, "Delete this customer?")) {
+        if (GuiUtil.confirm(this, "Delete this customer?\nTheir past prescriptions and receipts are kept.")) {
             customerDAO.delete(id);
+            AuthService.log("DELETE CUSTOMER", String.valueOf(id));
+            GuiUtil.showInfo(this, "Customer deleted.");
             clearForm();
             refresh();
         }
@@ -185,6 +206,24 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
             throw new BusinessException("Please click a customer in the table first.");
         }
         return Integer.parseInt(table.getValueAt(row, 0).toString());
+    }
+
+    private void showReceipt() {
+        int row = historyTable.getSelectedRow();
+        if (row == -1) {
+            return;
+        }
+        try {
+            int prescriptionId = Integer.parseInt(historyTable.getValueAt(row, 0).toString());
+            pharmacy.model.Bill bill = new pharmacy.dao.BillDAO().findByPrescriptionId(prescriptionId);
+            if (bill == null) {
+                GuiUtil.showInfo(this, "This old prescription has no bill.");
+                return;
+            }
+            new ReceiptDialog(this, bill).setVisible(true);
+        } catch (Exception e) {
+            GuiUtil.showError(this, "Could not open the receipt: " + pharmacy.dao.DBConnection.friendlyMessage(e));
+        }
     }
 
     private void loadHistory(int customerId) {
@@ -201,7 +240,8 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
                     items.append(item.getMedicine().getName()).append(" x").append(item.getQuantity());
                 }
                 Object[] row = {p.getId(), p.getDateIssued().format(format), items.toString(),
-                        String.format("%.2f", p.getTotal()), p.getPharmacist().getName()};
+                        String.format("%.2f", p.getTotal()), p.getPharmacist().getName(),
+                        p.hasDoctor() ? p.getDoctorName() : "-"};
                 historyModel.addRow(row);
             }
         } catch (Exception e) {
@@ -212,6 +252,7 @@ public class CustomerPanel extends JPanel implements Refreshable, ActionListener
     private void clearForm() {
         txtName.setText("");
         txtPhone.setText("");
+        txtAllergies.setText("");
         table.clearSelection();
         historyModel.setRowCount(0);
     }

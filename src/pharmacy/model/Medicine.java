@@ -105,6 +105,14 @@ public abstract class Medicine implements Expirable {
     /** What extraValue means for this type, e.g. "Tablets per strip". */
     public abstract String getExtraLabel();
 
+    /**
+     * True if this medicine may only be sold with a doctor's prescription.
+     * Most medicines can be sold over the counter; a subclass changes this when needed.
+     */
+    public boolean requiresPrescription() {
+        return false;
+    }
+
     @Override
     public String toString() {
         return name + " (" + getType() + ")";

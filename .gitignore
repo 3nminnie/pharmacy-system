@@ -1,2 +1,4 @@
 out/
 sources.txt
+# local database settings (may contain a password)
+db.properties

@@ -14,6 +14,7 @@ public class Prescription {
     private Customer customer;
     private Pharmacist pharmacist;
     private LocalDateTime dateIssued;
+    private String doctorName = "";   // empty = over-the-counter sale, no doctor's prescription
     private List<PrescriptionItem> items = new ArrayList<PrescriptionItem>();
 
     // Used when a new prescription is created on screen
@@ -47,6 +48,18 @@ public class Prescription {
 
     public LocalDateTime getDateIssued() {
         return dateIssued;
+    }
+
+    public String getDoctorName() {
+        return doctorName;
+    }
+
+    public void setDoctorName(String doctorName) {
+        this.doctorName = doctorName == null ? "" : doctorName.trim();
+    }
+
+    public boolean hasDoctor() {
+        return !doctorName.isEmpty();
     }
 
     public List<PrescriptionItem> getItems() {

@@ -5,6 +5,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,10 +39,11 @@ public class MedicineDAO {
         return new Tablet(id, name, price, quantity, expiry, extra);
     }
 
+    // READ: medicines that are still in use (deleted ones are hidden but kept for old bills)
     public List<Medicine> findAll() throws SQLException {
         List<Medicine> list = new ArrayList<Medicine>();
         String sql = "SELECT id, name, price, quantity, expiry_date, type, extra_value "
-                + "FROM medicine ORDER BY id";
+                + "FROM medicine WHERE active = 1 ORDER BY id";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
@@ -54,13 +56,12 @@ public class MedicineDAO {
         return list;
     }
 
-    public void insert(Medicine m) throws SQLException {
+    // CREATE: saves a new medicine and gives the object the id made by the database
+    public void insert(Connection conn, Medicine m) throws SQLException {
         String sql = "INSERT INTO medicine (name, price, quantity, expiry_date, type, extra_value) "
                 + "VALUES (?, ?, ?, ?, ?, ?)";
 
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-
+        try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, m.getName());
             ps.setDouble(2, m.getPrice());
             ps.setInt(3, m.getQuantity());
@@ -68,36 +69,79 @@ public class MedicineDAO {
             ps.setString(5, m.getType());
             ps.setDouble(6, m.getExtraValue());
             ps.executeUpdate();
+
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (keys.next()) {
+                    m.setId(keys.getInt(1));
+                }
+            }
         }
     }
 
-    // Normal update: opens its own connection
-    public void update(Medicine m) throws SQLException {
+    public void insert(Medicine m) throws SQLException {
         try (Connection conn = DBConnection.getConnection()) {
-            update(conn, m);
+            insert(conn, m);
         }
     }
 
-    // Update using a connection that is passed in. DispensingService uses this
-    // so that several updates can be saved together in one transaction.
-    public void update(Connection conn, Medicine m) throws SQLException {
-        String sql = "UPDATE medicine SET name = ?, price = ?, quantity = ?, expiry_date = ?, "
+    // UPDATE: changes the details of a medicine (name, price, expiry, type, extra value).
+    // The quantity is NOT changed here. Stock only changes through reduceStock / addStock,
+    // so every change is recorded and two users cannot overwrite each other's stock.
+    public void update(Medicine m) throws SQLException {
+        String sql = "UPDATE medicine SET name = ?, price = ?, expiry_date = ?, "
                 + "type = ?, extra_value = ? WHERE id = ?";
 
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, m.getName());
             ps.setDouble(2, m.getPrice());
-            ps.setInt(3, m.getQuantity());
-            ps.setDate(4, Date.valueOf(m.getExpiryDate()));
-            ps.setString(5, m.getType());
-            ps.setDouble(6, m.getExtraValue());
-            ps.setInt(7, m.getId());
+            ps.setDate(3, Date.valueOf(m.getExpiryDate()));
+            ps.setString(4, m.getType());
+            ps.setDouble(5, m.getExtraValue());
+            ps.setInt(6, m.getId());
             ps.executeUpdate();
         }
     }
 
+    /**
+     * Takes stock away, but only if there is enough. The check and the change happen in
+     * one SQL statement, so two cashiers can never sell the same last units.
+     * @return false if there was not enough stock (nothing is changed then)
+     */
+    public boolean reduceStock(Connection conn, int medicineId, int amount) throws SQLException {
+        String sql = "UPDATE medicine SET quantity = quantity - ? WHERE id = ? AND quantity >= ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, amount);
+            ps.setInt(2, medicineId);
+            ps.setInt(3, amount);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    /** Adds stock (for example when a delivery arrives). */
+    public void addStock(Connection conn, int medicineId, int amount) throws SQLException {
+        String sql = "UPDATE medicine SET quantity = quantity + ? WHERE id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, amount);
+            ps.setInt(2, medicineId);
+            ps.executeUpdate();
+        }
+    }
+
+    /** The stock in the database right now (-1 if the medicine does not exist). */
+    public int currentStock(Connection conn, int medicineId) throws SQLException {
+        String sql = "SELECT quantity FROM medicine WHERE id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, medicineId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : -1;
+            }
+        }
+    }
+
+    // DELETE (soft delete): the medicine is hidden, but old prescriptions and bills still show it
     public void delete(int id) throws SQLException {
-        String sql = "DELETE FROM medicine WHERE id = ?";
+        String sql = "UPDATE medicine SET active = 0 WHERE id = ?";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {

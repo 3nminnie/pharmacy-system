@@ -16,6 +16,7 @@ public final class GuiUtil {
     public static final Color BACKGROUND = new Color(0xF4, 0xF7, 0xF7);
     public static final Color DANGER     = new Color(0xC0, 0x39, 0x2B);
     public static final Color WARNING    = new Color(0xE6, 0x7E, 0x22);
+    public static final Color CAUTION    = new Color(0x8E, 0x44, 0xAD); // purple: expiring soon
     public static final Color TEXT_DARK  = new Color(0x2C, 0x3E, 0x50);
 
     // Clean, easy-to-read font. Segoe UI is the standard Windows font and is

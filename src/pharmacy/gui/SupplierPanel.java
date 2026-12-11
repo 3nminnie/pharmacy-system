@@ -5,6 +5,9 @@ import pharmacy.dao.SupplierDAO;
 import pharmacy.model.Medicine;
 import pharmacy.model.Supplier;
 
+import pharmacy.service.AuthService;
+import pharmacy.service.Validator;
+import pharmacy.service.BusinessException;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
@@ -16,7 +19,7 @@ public class SupplierPanel extends JPanel implements Refreshable {
 
     private final SupplierDAO supplierDAO = new SupplierDAO();
 
-    private final DefaultTableModel tableModel = GuiUtil.createReadOnlyModel("ID", "Name", "Phone", "Email", "Address");
+    private final DefaultTableModel tableModel = GuiUtil.createReadOnlyModel("ID", "Name", "Phone", "Email", "Address", "Medicines");
     private final JTable table = new JTable(tableModel);
 
     // medicines supplied by the selected supplier
@@ -79,7 +82,7 @@ public class SupplierPanel extends JPanel implements Refreshable {
     }
 
     private JPanel buildSuppliedPanel() {
-        JPanel panel = GuiUtil.titledPanel("Medicines supplied by the selected supplier", new BorderLayout(0, 8));
+        JPanel panel = GuiUtil.titledPanel("Medicines supplied by the selected supplier (click a supplier in the table above)", new BorderLayout(0, 8));
         GuiUtil.styleTable(suppliedTable);
         panel.add(new JScrollPane(suppliedTable), BorderLayout.CENTER);
 
@@ -137,9 +140,12 @@ public class SupplierPanel extends JPanel implements Refreshable {
         try {
             List<Supplier> suppliers = supplierDAO.findAll();
             tableModel.setRowCount(0);
+            java.util.Map<Integer, Integer> counts = supplierDAO.countMedicinesBySupplier();
             for (Supplier s : suppliers) {
+                Integer count = counts.get(s.getId());
                 tableModel.addRow(new Object[]{
-                        s.getId(), s.getName(), s.getPhone(), s.getEmail(), s.getAddress()});
+                        s.getId(), s.getName(), s.getPhone(), s.getEmail(), s.getAddress(),
+                        count == null ? 0 : count});
             }
 
             // fill the drop-down with every medicine
@@ -162,6 +168,7 @@ public class SupplierPanel extends JPanel implements Refreshable {
         try {
             supplierDAO.insert(readForm(0));
             GuiUtil.showInfo(this, "Supplier added.");
+            AuthService.log("ADD SUPPLIER", nameField.getText().trim());
             refresh();
         } catch (Exception ex) {
             GuiUtil.showError(this, "Could not add supplier: " + ex.getMessage());
@@ -179,6 +186,7 @@ public class SupplierPanel extends JPanel implements Refreshable {
         try {
             supplierDAO.update(readForm(selectedId));
             GuiUtil.showInfo(this, "Supplier updated.");
+            AuthService.log("UPDATE SUPPLIER", nameField.getText().trim());
             refresh();
         } catch (Exception ex) {
             GuiUtil.showError(this, "Could not update supplier: " + ex.getMessage());
@@ -190,11 +198,14 @@ public class SupplierPanel extends JPanel implements Refreshable {
             GuiUtil.showError(this, "Please select a supplier in the table first.");
             return;
         }
-        if (!GuiUtil.confirm(this, "Delete supplier \"" + nameField.getText().trim() + "\"?")) {
+        if (!GuiUtil.confirm(this, "Delete supplier \"" + nameField.getText().trim() + "\"?\n"
+                + "It will be hidden from lists. Past deliveries from this supplier are kept.")) {
             return;
         }
         try {
             supplierDAO.delete(selectedId);
+            AuthService.log("DELETE SUPPLIER", nameField.getText().trim());
+            GuiUtil.showInfo(this, "Supplier deleted.");
             refresh();
         } catch (Exception ex) {
             // Often happens when the supplier is still linked to medicines
@@ -264,18 +275,15 @@ public class SupplierPanel extends JPanel implements Refreshable {
     }
 
     private boolean validateForm() {
-        if (nameField.getText().trim().isEmpty()) {
-            GuiUtil.showError(this, "Supplier name is required.");
-            return false;
-        }
-        String phone = phoneField.getText().trim();
-        if (!phone.matches("[0-9+\\- ]{7,15}")) {
-            GuiUtil.showError(this, "Please enter a valid phone number (7-15 digits).");
-            return false;
-        }
-        String email = emailField.getText().trim();
-        if (!email.isEmpty() && !email.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
-            GuiUtil.showError(this, "Please enter a valid email address.");
+        try {
+            Validator.checkItemName(nameField.getText(), "Supplier name");
+            Validator.checkPhone(phoneField.getText());
+            Validator.checkEmail(emailField.getText());
+            if (addressField.getText().trim().length() > 150) {
+                throw new BusinessException("Address must be 150 characters or less.");
+            }
+        } catch (BusinessException ex) {
+            GuiUtil.showError(this, ex.getMessage());
             return false;
         }
         return true;
